@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Planner - Fixed</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Roboto', sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #4776E6 0%, #8E54E9 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .app-title {
+            font-size: 28px;
+            font-weight: 700;
+        }
+        
+        .auth-buttons button {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            color: white;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: all 0.3s ease;
+        }
+        
+        .auth-buttons button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+        
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 3fr;
+            gap: 20px;
+        }
+        
+        .sidebar {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+        
+        .main-content {
+            display: grid;
+            grid-template-rows: auto 1fr;
+            gap: 20px;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+        }
+        
+        .card-title {
+            font-size: 16px;
+            color: #777;
+            margin-bottom: 10px;
+        }
+        
+        .card-value {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .income-value {
+            color: #2ecc71;
+        }
+        
+        .expenses-value {
+            color: #e74c3c;
+        }
+        
+        .balance-value {
+            color: #3498db;
+        }
+        
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .chart-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.05);
+            height: 300px;
+        }
+        
+        .form-section {
+            margin-bottom: 30px;
+        }
+        
+        .section-title {
+            font-size: 20px;
+            margin-bottom: 15px;
+            color: #444;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        
+        button {
+            background: #4776E6;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 500;
+            transition: background 0.3s ease;
+        }
+        
+        button:hover {
+            background: #3b64c5;
+        }
+        
+        .transactions-list {
+            margin-top: 20px;
+        }
+        
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+        
+        .transaction-income {
+            border-left: 4px solid #2ecc71;
+        }
+        
+        .transaction-expense {
+            border-left: 4px solid #e74c3c;
+        }
+        
+        .filters {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .goal-item {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .goal-progress {
+            height: 10px;
+            background: #eee;
+            border-radius: 5px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(135deg, #4776E6 0%, #8E54E9 100%);
+            border-radius: 5px;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .welcome-message {
+            font-size: 16px;
+        }
+        
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            width: 400px;
+            max-width: 90%;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .modal-buttons button {
+            flex: 1;
+        }
+        
+        .index-help {
+            background: #fff8e1;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        
+        .index-help h3 {
+            color: #ff9800;
+            margin-bottom: 10px;
+        }
+        
+        .index-help a {
+            color: #2196f3;
+            text-decoration: none;
+        }
+        
+        .index-help a:hover {
+            text-decoration: underline;
+        }
+        
+        @media (max-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .filters {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="container">
+            <header>
+                <div class="header-content">
+                    <h1 class="app-title">Budget Planner</h1>
+                    <div v-if="!user" class="auth-buttons">
+                        <button @click="showLoginModal = true">Login</button>
+                        <button @click="showRegisterModal = true">Register</button>
+                    </div>
+                    <div v-else class="user-info">
+                        <span class="welcome-message">Welcome, {{ user.email }}</span>
+                        <button @click="logout">Logout</button>
+                    </div>
+                </div>
+            </header>
+
+            <div v-if="user">
+                <div class="index-help" v-if="showIndexHelp">
+                    <h3>Firebase Index Required</h3>
+                    <p>To fix the query error, you need to create a Firestore index:</p>
+                    <ol>
+                        <li>Click <a :href="indexCreationLink" target="_blank">this link</a> to open Firebase Console</li>
+                        <li>Click "Create Index" on the page that opens</li>
+                        <li>Wait a few minutes for the index to build</li>
+                        <li>Refresh this page</li>
+                    </ol>
+                    <p>This is a one-time setup required by Firestore for certain types of queries.</p>
+                </div>
+
+                <div class="summary-cards">
+                    <div class="card">
+                        <div class="card-title">Total Income</div>
+                        <div class="card-value income-value">${{ totalIncome.toFixed(2) }}</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Total Expenses</div>
+                        <div class="card-value expenses-value">${{ totalExpenses.toFixed(2) }}</div>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Balance</div>
+                        <div class="card-value balance-value">${{ (totalIncome - totalExpenses).toFixed(2) }}</div>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <div class="form-group">
+                        <label>Category</label>
+                        <select v-model="selectedCategory">
+                            <option value="all">All Categories</option>
+                            <option v-for="category in categories" :value="category">{{ category }}</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Month</label>
+                        <select v-model="selectedMonth">
+                            <option value="all">All Months</option>
+                            <option v-for="month in months" :value="month.value">{{ month.name }}</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="dashboard">
+                    <div class="sidebar">
+                        <div class="form-section">
+                            <h3 class="section-title">Add Transaction</h3>
+                            <div class="form-group">
+                                <label>Type</label>
+                                <select v-model="newTransaction.type">
+                                    <option value="income">Income</option>
+                                    <option value="expense">Expense</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Category</label>
+                                <select v-model="newTransaction.category">
+                                    <option v-for="category in categories" :value="category">{{ category }}</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Amount</label>
+                                <input type="number" v-model.number="newTransaction.amount" placeholder="0.00">
+                            </div>
+                            <div class="form-group">
+                                <label>Description</label>
+                                <input type="text" v-model="newTransaction.description" placeholder="Salary, Rent, etc.">
+                            </div>
+                            <div class="form-group">
+                                <label>Date</label>
+                                <input type="date" v-model="newTransaction.date">
+                            </div>
+                            <button @click="addTransaction">Add Transaction</button>
+                        </div>
+
+                        <div class="form-section">
+                            <h3 class="section-title">Add Savings Goal</h3>
+                            <div class="form-group">
+                                <label>Goal Name</label>
+                                <input type="text" v-model="newGoal.name" placeholder="New Car, Vacation, etc.">
+                            </div>
+                            <div class="form-group">
+                                <label>Target Amount</label>
+                                <input type="number" v-model.number="newGoal.targetAmount" placeholder="5000">
+                            </div>
+                            <div class="form-group">
+                                <label>Current Amount</label>
+                                <input type="number" v-model.number="newGoal.currentAmount" placeholder="0">
+                            </div>
+                            <button @click="addGoal">Add Goal</button>
+                        </div>
+                    </div>
+
+                    <div class="main-content">
+                        <div class="charts-container">
+                            <div class="chart-card">
+                                <canvas id="expensesChart"></canvas>
+                            </div>
+                            <div class="chart-card">
+                                <canvas id="incomeVsExpensesChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="section-title">Recent Transactions</h3>
+                            <div class="transactions-list">
+                                <div v-for="transaction in filteredTransactions" 
+                                     :class="['transaction-item', transaction.type === 'income' ? 'transaction-income' : 'transaction-expense']">
+                                    <div>
+                                        <strong>{{ transaction.description }}</strong>
+                                        <div>{{ transaction.category }} • {{ formatDate(transaction.date) }}</div>
+                                    </div>
+                                    <div :class="transaction.type === 'income' ? 'income-value' : 'expenses-value'">
+                                        {{ transaction.type === 'income' ? '+' : '-' }}${{ transaction.amount.toFixed(2) }}
+                                    </div>
+                                </div>
+                                <div v-if="transactions.length === 0" class="transaction-item">
+                                    <div>No transactions yet. Add your first transaction!</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3 class="section-title">Savings Goals</h3>
+                            <div class="goals-list">
+                                <div v-for="goal in goals" class="goal-item">
+                                    <div>
+                                        <strong>{{ goal.name }}</strong>
+                                        <div>${{ goal.currentAmount.toFixed(2) }} / ${{ goal.targetAmount.toFixed(2) }}</div>
+                                    </div>
+                                    <div class="goal-progress">
+                                        <div class="progress-bar" :style="{ width: calculateProgress(goal) + '%' }"></div>
+                                    </div>
+                                </div>
+                                <div v-if="goals.length === 0" class="goal-item">
+                                    <div>No savings goals yet. Add your first goal!</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div v-else class="card">
+                <h2>Welcome to Budget Planner</h2>
+                <p>Please log in or register to start managing your finances.</p>
+            </div>
+
+            <!-- Login Modal -->
+            <div v-if="showLoginModal" class="modal">
+                <div class="modal-content">
+                    <h2>Login</h2>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" v-model="loginEmail" placeholder="Your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" v-model="loginPassword" placeholder="Your password">
+                    </div>
+                    <div class="modal-buttons">
+                        <button @click="login">Login</button>
+                        <button @click="showLoginModal = false" style="background: #95a5a6;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Register Modal -->
+            <div v-if="showRegisterModal" class="modal">
+                <div class="modal-content">
+                    <h2>Register</h2>
+                    <div class="form-group">
+                        <label>Email</label>
+                        <input type="email" v-model="registerEmail" placeholder="Your email">
+                    </div>
+                    <div class="form-group">
+                        <label>Password</label>
+                        <input type="password" v-model="registerPassword" placeholder="Your password (min. 6 characters)">
+                    </div>
+                    <div class="modal-buttons">
+                        <button @click="register">Register</button>
+                        <button @click="showRegisterModal = false" style="background: #95a5a6;">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase configuration (replace with your actual config)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBcyXWqa7KS7yWqqGS7UZSwYwCSPx_NjCs",
+            authDomain: "familybudgetplanner-f5c10.firebaseapp.com",
+            projectId: "familybudgetplanner-f5c10",
+            storageBucket: "familybudgetplanner-f5c10.appspot.com",
+            messagingSenderId: "705688572612",
+            appId: "1:705688572612:web:2fd4846bc9bd77dede2f91",
+            measurementId: "G-7GS9QT707N"
+        };
+        
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        new Vue({
+            el: '#app',
+            data: {
+                user: null,
+                showLoginModal: false,
+                showRegisterModal: false,
+                showIndexHelp: false,
+                indexCreationLink: "https://console.firebase.google.com/v1/r/project/familybudgetplanner-f5c10/firestore/indexes?create_composite=Cl5wcm9qZWN0cy9mYW1pbHlidWRnZXRwbGFubmVyLWY1YZEwL2RhdGFiYXNIcy8oZGVmYXVsdCkvY29sbGVjdGlvbkdyb3Vwcy90cmFuc2FjdGlvbnMvaW5kZXhIcy9fEAEaCgoGdXNIcklkEAEaDQoJY3JIYXRIZEFOEAlaDAoIX19uYW11X18QAg",
+                loginEmail: '',
+                loginPassword: '',
+                registerEmail: '',
+                registerPassword: '',
+                transactions: [],
+                goals: [],
+                newTransaction: {
+                    type: 'expense',
+                    category: 'Food',
+                    amount: 0,
+                    description: '',
+                    date: new Date().toISOString().split('T')[0]
+                },
+                newGoal: {
+                    name: '',
+                    targetAmount: 0,
+                    currentAmount: 0
+                },
+                categories: ['Food', 'Transportation', 'Entertainment', 'Utilities', 'Rent', 'Salary', 'Freelance', 'Other'],
+                selectedCategory: 'all',
+                selectedMonth: 'all',
+                months: [
+                    { name: 'January', value: '01' },
+                    { name: 'February', value: '02' },
+                    { name: 'March', value: '03' },
+                    { name: 'April', value: '04' },
+                    { name: 'May', value: '05' },
+                    { name: 'June', value: '06' },
+                    { name: 'July', value: '07' },
+                    { name: 'August', value: '08' },
+                    { name: 'September', value: '09' },
+                    { name: 'October', value: '10' },
+                    { name: 'November', value: '11' },
+                    { name: 'December', value: '12' }
+                ],
+                expensesChart: null,
+                incomeVsExpensesChart: null
+            },
+            computed: {
+                filteredTransactions() {
+                    let filtered = this.transactions;
+                    
+                    if (this.selectedCategory !== 'all') {
+                        filtered = filtered.filter(t => t.category === this.selectedCategory);
+                    }
+                    
+                    if (this.selectedMonth !== 'all') {
+                        filtered = filtered.filter(t => {
+                            const date = new Date(t.date);
+                            const month = date.getMonth() + 1;
+                            return month.toString().padStart(2, '0') === this.selectedMonth;
+                        });
+                    }
+                    
+                    return filtered.slice(-5); // Show only last 5 transactions
+                },
+                totalIncome() {
+                    return this.transactions
+                        .filter(t => t.type === 'income')
+                        .reduce((sum, t) => sum + t.amount, 0);
+                },
+                totalExpenses() {
+                    return this.transactions
+                        .filter(t => t.type === 'expense')
+                        .reduce((sum, t) => sum + t.amount, 0);
+                }
+            },
+            watch: {
+                transactions: {
+                    handler: function() {
+                        this.updateCharts();
+                    },
+                    deep: true
+                }
+            },
+            mounted() {
+                auth.onAuthStateChanged(user => {
+                    this.user = user;
+                    if (user) {
+                        this.loadTransactions();
+                        this.loadGoals();
+                        this.showLoginModal = false;
+                        this.showRegisterModal = false;
+                    }
+                });
+            },
+            methods: {
+                async login() {
+                    try {
+                        await auth.signInWithEmailAndPassword(this.loginEmail, this.loginPassword);
+                    } catch (error) {
+                        alert('Login error: ' + error.message);
+                    }
+                },
+                async register() {
+                    try {
+                        if (this.registerPassword.length < 6) {
+                            alert('Password should be at least 6 characters');
+                            return;
+                        }
+                        await auth.createUserWithEmailAndPassword(this.registerEmail, this.registerPassword);
+                    } catch (error) {
+                        alert('Registration error: ' + error.message);
+                    }
+                },
+                async logout() {
+                    try {
+                        await auth.signOut();
+                        this.transactions = [];
+                        this.goals = [];
+                    } catch (error) {
+                        alert('Logout error: ' + error.message);
+                    }
+                },
+                async addTransaction() {
+                    if (!this.user) return;
+                    
+                    if (this.newTransaction.amount <= 0) {
+                        alert('Please enter a valid amount');
+                        return;
+                    }
+                    
+                    if (!this.newTransaction.description.trim()) {
+                        alert('Please enter a description');
+                        return;
+                    }
+                    
+                    try {
+                        await db.collection('transactions').add({
+                            userId: this.user.uid,
+                            type: this.newTransaction.type,
+                            category: this.newTransaction.category,
+                            amount: this.newTransaction.amount,
+                            description: this.newTransaction.description,
+                            date: this.newTransaction.date,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        
+                        // Reset form
+                        this.newTransaction.amount = 0;
+                        this.newTransaction.description = '';
+                        this.newTransaction.date = new Date().toISOString().split('T')[0];
+                        
+                        // Reload transactions
+                        this.loadTransactions();
+                    } catch (error) {
+                        alert('Error adding transaction: ' + error.message);
+                    }
+                },
+                async addGoal() {
+                    if (!this.user) return;
+                    
+                    if (!this.newGoal.name.trim()) {
+                        alert('Please enter a goal name');
+                        return;
+                    }
+                    
+                    if (this.newGoal.targetAmount <= 0) {
+                        alert('Please enter a valid target amount');
+                        return;
+                    }
+                    
+                    try {
+                        await db.collection('goals').add({
+                            userId: this.user.uid,
+                            name: this.newGoal.name,
+                            targetAmount: this.newGoal.targetAmount,
+                            currentAmount: this.newGoal.currentAmount,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        
+                        // Reset form
+                        this.newGoal.name = '';
+                        this.newGoal.targetAmount = 0;
+                        this.newGoal.currentAmount = 0;
+                        
+                        // Reload goals
+                        this.loadGoals();
+                    } catch (error) {
+                        alert('Error adding goal: ' + error.message);
+                    }
+                },
+                async loadTransactions() {
+                    if (!this.user) return;
+                    
+                    try {
+                        // Try the indexed query first
+                        const snapshot = await db.collection('transactions')
+                            .where('userId', '==', this.user.uid)
+                            .orderBy('createdAt', 'desc')
+                            .get();
+                            
+                        this.transactions = snapshot.docs.map(doc => ({
+                            id: doc.id,
+                            ...doc.data()
+                        }));
+                        this.showIndexHelp = false;
+                    } catch (error) {
+                        if (error.code === 'failed-precondition') {
+                            // Show helpful message about creating index
+                            this.showIndexHelp = true;
+                            console.error('Index error. Please create the index at:', this.indexCreationLink);
+                        } else {
+                            alert('Error loading transactions: ' + error.message);
+                        }
+                    }
+                },
+                async loadGoals() {
+                    if (!this.user) return;
+                    
+                    try {
+                        const snapshot = await db.collection('goals')
+                            .where('userId', '==', this.user.uid)
+                            .orderBy('createdAt', 'desc')
+                            .get();
+                            
+                        this.goals = snapshot.docs.map(doc => ({
+                            id: doc.id,
+                            ...doc.data()
+                        }));
+                    } catch (error) {
+                        alert('Error loading goals: ' + error.message);
+                    }
+                },
+                formatDate(dateString) {
+                    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+                    return new Date(dateString).toLocaleDateString(undefined, options);
+                },
+                calculateProgress(goal) {
+                    const progress = (goal.currentAmount / goal.targetAmount) * 100;
+                    return progress > 100 ? 100 : progress;
+                },
+                updateCharts() {
+                    // Expenses by category chart
+                    const expensesByCategory = {};
+                    this.transactions
+                        .filter(t => t.type === 'expense')
+                        .forEach(t => {
+                            expensesByCategory[t.category] = (expensesByCategory[t.category] || 0) + t.amount;
+                        });
+                    
+                    if (this.expensesChart) {
+                        this.expensesChart.destroy();
+                    }
+                    
+                    const expensesCtx = document.getElementById('expensesChart');
+                    if (expensesCtx) {
+                        this.expensesChart = new Chart(expensesCtx, {
+                            type: 'pie',
+                            data: {
+                                labels: Object.keys(expensesByCategory),
+                                datasets: [{
+                                    data: Object.values(expensesByCategory),
+                                    backgroundColor: [
+                                        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                                        '#9966FF', '#FF9F40', '#8E54E9', '#4776E6'
+                                    ]
+                                }]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    title: {
+                                        display: true,
+                                        text: 'Expenses by Category'
+                                    }
+                                }
+                            }
+                        });
+                    }
+                    
+                    // Income vs Expenses chart
+                    const monthlyData = {};
+                    this.transactions.forEach(t => {
+                        const date = new Date(t.date);
+                        const monthYear = `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}`;
+                        
+                        if (!monthlyData[monthYear]) {
+                            monthlyData[monthYear] = { income: 0, expenses: 0 };
+                        }
+                        
+                        if (t.type === 'income') {
+                            monthlyData[monthYear].income += t.amount;
+                        } else {
+                            monthlyData[monthYear].expenses += t.amount;
+                        }
+                    });
+                    
+                    const sortedMonths = Object.keys(monthlyData).sort();
+                    
+                    if (this.incomeVsExpensesChart) {
+                        this.incomeVsExpensesChart.destroy();
+                    }
+                    
+                    const incomeVsExpensesCtx = document.getElementById('incomeVsExpensesChart');
+                    if (incomeVsExpensesCtx) {
+                        this.incomeVsExpensesChart = new Chart(incomeVsExpensesCtx, {
+                            type: 'bar',
+                            data: {
+                                labels: sortedMonths,
+                                datasets: [
+                                    {
+                                        label: 'Income',
+                                        data: sortedMonths.map(m => monthlyData[m].income),
+                                        backgroundColor: '#2ecc71'
+                                    },
+                                    {
+                                        label: 'Expenses',
+                                        data: sortedMonths.map(m => monthlyData[m].expenses),
+                                        backgroundColor: '#e74c3c'
+                                    }
+                                ]
+                            },
+                            options: {
+                                responsive: true,
+                                maintainAspectRatio: false,
+                                plugins: {
+                                    title: {
+                                        display: true,
+                                        text: 'Income vs Expenses'
+                                    }
+                                },
+                                scales: {
+                                    x: {
+                                        stacked: false
+                                    },
+                                    y: {
+                                        beginAtZero: true
+                                    }
+                                }
+                            }
+                        });
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
